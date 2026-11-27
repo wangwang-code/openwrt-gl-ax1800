@@ -66,11 +66,24 @@ diff -u --label running-kernel --label rebuilt-kernel \
 module="$build/module"
 mkdir -p "$module"
 cp "$kernel/drivers/net/macvlan.c" "$module/"
-printf 'obj-m := macvlan.o\n' > "$module/Kbuild"
+cat > "$module/Kbuild" <<'EOF'
+obj-m := macvlan.o
+# Enable MACVLAN's inline helpers in this object even though the running
+# kernel's configuration has MACVLAN disabled.
+CFLAGS_macvlan.o := -DCONFIG_MACVLAN_MODULE=1
+EOF
 "${kmake[@]}" -j"$(nproc)" M="$module" modules
 
 install -m 0644 "$module/macvlan.ko" "$output/macvlan.ko"
 readelf -h "$output/macvlan.ko" | grep -E 'Machine:.*AArch64'
+"${cross}objdump" -d "$output/macvlan.ko" \
+    | sed -n '/<macvlan_get_link_net>:/,/^$/p' \
+    | tee "$output/macvlan_get_link_net.txt"
+grep -Eq '[[:space:]]ldr[[:space:]]' "$output/macvlan_get_link_net.txt"
+if grep -Eq '[[:space:]]brk[[:space:]]' "$output/macvlan_get_link_net.txt"; then
+    printf 'macvlan_get_link_net still contains a kernel BUG trap\n' >&2
+    exit 1
+fi
 module_info=$(modinfo "$output/macvlan.ko")
 vermagic=$(printf '%s\n' "$module_info" | sed -n 's/^vermagic:[[:space:]]*//p' | xargs)
 if [[ -z "$vermagic" ]] && grep -qx 'CONFIG_MODULE_STRIPPED=y' "$source_config"; then
