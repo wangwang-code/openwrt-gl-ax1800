@@ -1,0 +1,38 @@
+name: Build ZN M2 MACVLAN module
+
+on:
+  push:
+    branches: [codex/zn-m2-macvlan]
+
+permissions:
+  contents: read
+
+jobs:
+  macvlan:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/zn-m2-macvlan/
+            /dl/linux-4.4.60.tar.xz
+            /scripts/patch-kernel.sh
+            /target/linux/generic/files/
+            /target/linux/ipq60xx/files-4.4/
+            /target/linux/ipq60xx/patches-4.4/
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy build-essential bc flex bison libelf-dev libssl-dev kmod xz-utils
+      - name: Build and inspect the ARM64 module
+        run: bash .github/zn-m2-macvlan/build.sh
+      - name: Upload module and validation results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zn-m2-macvlan-4.4.60
+          path: ${{ runner.temp }}/m2-macvlan-output/
+          if-no-files-found: error
+          retention-days: 14
