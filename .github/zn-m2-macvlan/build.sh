@@ -104,3 +104,7 @@ test -s "$output/module-imports.txt"
     printf '%s\n' "$module_info"
 } | tee "$output/build-info.txt"
 (cd "$output" && sha256sum macvlan.ko > SHA256SUMS)
+
+if [[ "${M2_MACVLAN_SMOKE:-0}" == 1 ]]; then
+    bash "$repo/.github/zn-m2-macvlan/smoke.sh" "$kernel" "$cross" "$output"
+fi

@@ -25,10 +25,13 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy build-essential bc flex bison libelf-dev libssl-dev kmod xz-utils
+          sudo apt-get install -qy build-essential bc flex bison libelf-dev libssl-dev kmod xz-utils qemu-system-arm cpio
       - name: Build and inspect the ARM64 module
+        env:
+          M2_MACVLAN_SMOKE: '1'
         run: bash .github/zn-m2-macvlan/build.sh
       - name: Upload module and validation results
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: zn-m2-macvlan-4.4.60
