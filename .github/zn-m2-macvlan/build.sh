@@ -35,12 +35,12 @@ done
 toolchain=gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu
 toolchain_archive="$build/$toolchain.tar.xz"
 urls=(
-  "https://releases.linaro.org/components/toolchain/binaries/7.5-2019.12/aarch64-linux-gnu/$toolchain.tar.xz"
   "https://huggingface.co/csukuangfj/sherpa-ncnn-toolchains/resolve/main/$toolchain.tar.xz"
+  "https://releases.linaro.org/components/toolchain/binaries/7.5-2019.12/aarch64-linux-gnu/$toolchain.tar.xz"
 )
 for url in "${urls[@]}"; do
     if curl --fail --location --silent --show-error --connect-timeout 10 --max-time 90 -o "$toolchain_archive" "$url" &&
-       printf '%s  %s\n' 30c7a2ef1a268d1231fb441ee832eb6f "$toolchain_archive" | md5sum --check; then
+       printf '%s  %s\n' 3b6465fb91564b54bbdf9578b4cc3aa198dd363f7a43820eab06ea2932c8e0bf "$toolchain_archive" | sha256sum --check; then
         break
     fi
     rm -f "$toolchain_archive"
@@ -71,8 +71,15 @@ printf 'obj-m := macvlan.o\n' > "$module/Kbuild"
 
 install -m 0644 "$module/macvlan.ko" "$output/macvlan.ko"
 readelf -h "$output/macvlan.ko" | grep -E 'Machine:.*AArch64'
-vermagic=$(modinfo -F vermagic "$output/macvlan.ko" | xargs)
-[[ "$vermagic" == '4.4.60 SMP preempt mod_unload aarch64' ]]
+module_info=$(modinfo "$output/macvlan.ko")
+vermagic=$(printf '%s\n' "$module_info" | sed -n 's/^vermagic:[[:space:]]*//p' | xargs)
+if [[ -z "$vermagic" ]] && grep -qx 'CONFIG_MODULE_STRIPPED=y' "$source_config"; then
+    printf 'The running config uses CONFIG_MODULE_STRIPPED=y; the module has no vermagic field.\n'
+else
+    printf 'Module vermagic: %s\n' "$vermagic"
+    [[ "$vermagic" == '4.4.60 SMP preempt mod_unload aarch64' ]]
+fi
+printf '%s\n' "$module_info" | grep -Eq '^license:[[:space:]]+GPL'
 "${cross}nm" -u "$output/macvlan.ko" | awk 'NF>=2 && $(NF-1)=="U" {print $NF}' | sort -u > "$output/module-imports.txt"
 test -s "$output/module-imports.txt"
 
@@ -80,6 +87,7 @@ test -s "$output/module-imports.txt"
     printf 'Source commit: %s\n' "$(git -C "$repo" rev-parse HEAD)"
     printf 'Reference OpenWrt kernel package: 4.4.60-1-7d7f1851ba56f7e52a00b5c1c527323c\n'
     "${cross}gcc" --version | head -n 1
-    modinfo "$output/macvlan.ko"
+    printf 'Kernel config module metadata: %s\n' "$(grep '^CONFIG_MODULE_STRIPPED=' "$source_config")"
+    printf '%s\n' "$module_info"
 } | tee "$output/build-info.txt"
 (cd "$output" && sha256sum macvlan.ko > SHA256SUMS)
