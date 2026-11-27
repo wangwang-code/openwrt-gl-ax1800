@@ -12,7 +12,8 @@ mkdir -p "$rootfs"/{bin,dev,proc,sys}
 # The module tested below is the artifact compiled with the router's config.
 "$kernel/scripts/config" --file "$kernel/.config" \
     --enable SERIAL_AMBA_PL011 --enable SERIAL_AMBA_PL011_CONSOLE \
-    --enable VIRTIO_MMIO --enable VIRTIO_NET
+    --enable PCI_HOST_GENERIC --enable E1000 \
+    --disable MTD_SPLIT_SQUASHFS_ROOT --disable MTD_SPLIT_FIT_FW
 kmake=(make -C "$kernel" ARCH=arm64 CROSS_COMPILE="$cross")
 "${kmake[@]}" olddefconfig
 "${kmake[@]}" -j"$(nproc)" Image
@@ -65,6 +66,6 @@ timeout 90s qemu-system-aarch64 -nodefaults -nographic -serial stdio -no-reboot 
     -machine virt,gic-version=2 -cpu cortex-a53 -smp 2 -m 768M \
     -kernel "$kernel/arch/arm64/boot/Image" -initrd "$scratch/initramfs.cpio" \
     -append 'console=ttyAMA0 rdinit=/init panic=-1 panic_on_oops=1' \
-    -netdev user,id=wan,restrict=on -device virtio-net-device,netdev=wan \
+    -netdev user,id=wan,restrict=on -device e1000,netdev=wan \
     2>&1 | tee "$output/qemu-smoke.log"
 grep -q '^MACVLAN_SMOKE_PASSED' "$output/qemu-smoke.log"
