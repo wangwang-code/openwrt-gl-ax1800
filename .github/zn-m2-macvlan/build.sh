@@ -9,15 +9,28 @@ output="$RUNNER_TEMP/m2-macvlan-output"
 mkdir -p "$output"
 
 archive="$repo/dl/linux-4.4.60.tar.xz"
-printf '%s  %s\n' '10f619f7f9ab9f2776d0e34d37138b1ca14e9a026b91790dbdb1eb6c8d15edc6' "$archive" | sha256sum --check
+# The archived source in this backup differs from the upstream tarball
+# named in kernel-version.mk. Pin its original Git blob and report its SHA-256.
+test "$(git hash-object --no-filters "$archive")" = dad90990d59dbca4553ece538898ce7da7ac04ea
+sha256sum "$archive" | tee "$output/kernel-source-sha256.txt"
 tar -xJf "$archive" -C "$build"
 kernel="$build/linux-4.4.60"
+test -f "$kernel/Makefile"
 
 # Match this fork's Kernel/Patch/Default for ipq60xx. It uses the
 # generic and platform file overlays followed by the platform patches.
 cp -a "$repo/target/linux/generic/files/." "$kernel/"
 cp -a "$repo/target/linux/ipq60xx/files-4.4/." "$kernel/"
-bash "$repo/scripts/patch-kernel.sh" "$kernel" "$repo/target/linux/ipq60xx/patches-4.4"
+for kernel_patch in "$repo/target/linux/ipq60xx/patches-4.4/"*.patch; do
+    if patch -d "$kernel" -p1 --force --dry-run --no-backup-if-mismatch < "$kernel_patch" >/dev/null; then
+        patch -d "$kernel" -p1 --force --no-backup-if-mismatch < "$kernel_patch"
+    elif patch -d "$kernel" -p1 --force --reverse --dry-run < "$kernel_patch" >/dev/null; then
+        printf 'Archive already includes %s\n' "${kernel_patch##*/}"
+    else
+        printf 'Unable to verify the state of %s\n' "${kernel_patch##*/}" >&2
+        patch -d "$kernel" -p1 --force --dry-run --no-backup-if-mismatch < "$kernel_patch"
+    fi
+done
 
 toolchain=gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu
 toolchain_archive="$build/$toolchain.tar.xz"

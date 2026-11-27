@@ -19,7 +19,6 @@ jobs:
           sparse-checkout: |
             /.github/zn-m2-macvlan/
             /dl/linux-4.4.60.tar.xz
-            /scripts/patch-kernel.sh
             /target/linux/generic/files/
             /target/linux/ipq60xx/files-4.4/
             /target/linux/ipq60xx/patches-4.4/
